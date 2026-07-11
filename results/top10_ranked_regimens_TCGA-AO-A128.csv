@@ -1,0 +1,11 @@
+rank,hcos,regimen_size,regimen
+1,0.450,3,afatinib + alpelisib + trastuzumab
+1,0.450,3,afatinib + capivasertib + trastuzumab
+3,0.400,2,afatinib + alpelisib
+4,0.400,2,afatinib + capivasertib
+5,0.400,2,afatinib + lapatinib
+6,0.400,2,afatinib + neratinib
+7,0.400,2,afatinib + sunitinib
+8,0.400,2,afatinib + trastuzumab
+9,0.400,2,alpelisib + trastuzumab
+10,0.400,2,capivasertib + trastuzumab
