@@ -333,27 +333,40 @@ def run_discovery_loop(
 def merge_into_candidate_pool(
     discovery_result: pd.DataFrame,
     existing_gene_drugs: Dict[str, List[str]],
-    exclude_cautionary: bool = True,
+    require_supportive: bool = True,
 ) -> Dict[str, List[str]]:
-    """Merges ONLY dgidb_confirmed candidates into an existing gene->drugs
-    dict (e.g. to feed into mdcoe.py's MDCOE search). By default also
-    excludes candidates flagged 'cautionary' (mentioned in a resistance or
-    limited-efficacy context) -- set exclude_cautionary=False only after
-    you have personally read the source abstract and confirmed the
-    candidate is genuinely being recommended, not being worked around.
-    Returns a NEW dict; does not modify the input."""
+    """
+    Merges ONLY dgidb_confirmed candidates into an existing gene->drugs
+    dict (e.g. to feed into mdcoe.py's MDCOE search).
+
+    REAL BUG FOUND AND FIXED (see chat): the original version only
+    excluded candidates explicitly labeled 'cautionary', which silently
+    let 'unclear' candidates through unchanged -- 'unclear' means the
+    heuristic found NO signal either way, not that the candidate is safe.
+    A real run demonstrated this exactly: an olaparib mention describing
+    baseline drug mechanism (no resistance or synergy language at all) was
+    correctly labeled 'unclear' and then merged in anyway, undetected,
+    because 'unclear' was treated as equivalent to 'supportive'.
+
+    By default (require_supportive=True), only candidates explicitly
+    labeled 'supportive' are merged -- 'cautionary' AND 'unclear' both now
+    require the same manual override (require_supportive=False) after you
+    have personally read the source abstract and confirmed the candidate
+    is genuinely being recommended.
+    """
     merged = {k: list(v) for k, v in existing_gene_drugs.items()}
     if discovery_result.empty:
         return merged
     survivors = discovery_result[discovery_result["dgidb_confirmed"]]
-    if exclude_cautionary:
+    if require_supportive:
         n_before = len(survivors)
-        survivors = survivors[survivors["mention_context"] != "cautionary"]
+        survivors = survivors[survivors["mention_context"] == "supportive"]
         n_excluded = n_before - len(survivors)
         if n_excluded:
-            print(f"Excluded {n_excluded} DGIdb-confirmed candidate(s) flagged 'cautionary' "
-                  f"from the merge -- review them manually and pass exclude_cautionary=False "
-                  f"if you've confirmed they're genuinely recommended, not being worked around.")
+            print(f"Excluded {n_excluded} DGIdb-confirmed candidate(s) not labeled 'supportive' "
+                  f"(cautionary OR unclear) from the merge -- review them manually and pass "
+                  f"require_supportive=False if you've confirmed a specific one is genuinely "
+                  f"recommended, not being worked around or merely mentioned in passing.")
     for _, row in survivors.iterrows():
         merged.setdefault(row["gene"], [])
         if row["candidate_drug"] not in merged[row["gene"]]:
@@ -436,18 +449,20 @@ def _run_smoke_tests():
     assert "EGFR" not in gaps  # 2 candidates, meets threshold
     print("  PASSED: correctly identifies under-covered genes as search targets.\n")
 
-    print("=== Testing merge_into_candidate_pool() only merges CONFIRMED, non-cautionary candidates ===")
+    print("=== Testing merge_into_candidate_pool() only merges CONFIRMED + explicitly SUPPORTIVE candidates ===")
     fake_discovery = pd.DataFrame([
         {"gene": "PTEN", "candidate_drug": "capivasertib", "pmid": "111", "dgidb_confirmed": True, "mention_context": "supportive", "abstract_snippet": "..."},
         {"gene": "PTEN", "candidate_drug": "fake_unconfirmed_drug", "pmid": "222", "dgidb_confirmed": False, "mention_context": "supportive", "abstract_snippet": "..."},
         {"gene": "PTEN", "candidate_drug": "resisted_drug", "pmid": "333", "dgidb_confirmed": True, "mention_context": "cautionary", "abstract_snippet": "..."},
+        {"gene": "PTEN", "candidate_drug": "mentioned_in_passing_drug", "pmid": "444", "dgidb_confirmed": True, "mention_context": "unclear", "abstract_snippet": "..."},
     ])
     merged = merge_into_candidate_pool(fake_discovery, {"PTEN": ["alpelisib"]})
     print(f"  Merged PTEN candidates: {merged['PTEN']}")
     assert "capivasertib" in merged["PTEN"]
     assert "fake_unconfirmed_drug" not in merged["PTEN"], "unconfirmed candidates must never reach the scoring pipeline"
     assert "resisted_drug" not in merged["PTEN"], "cautionary-flagged candidates must be excluded by default"
-    print("  PASSED: only DGIdb-confirmed, non-cautionary candidates merged.\n")
+    assert "mentioned_in_passing_drug" not in merged["PTEN"], "unclear-flagged candidates must ALSO be excluded by default -- this is the real bug just found and fixed"
+    print("  PASSED: only explicitly DGIdb-confirmed AND supportive candidates merged; both cautionary AND unclear correctly excluded.\n")
 
     print("All offline smoke tests passed.")
 
