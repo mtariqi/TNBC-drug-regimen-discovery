@@ -142,6 +142,12 @@ def search_pubmed_for_combination_therapy(
 # 3. EXTRACT CANDIDATES (conservative: real INN-suffix pattern only)
 # =====================================================================
 
+EXTRACTION_STOPLIST = {
+    "gene", "proto-oncogene", "oncogene",  # bare/compound generic biology terms ending in a real gene-therapy suffix
+    "celgene", "genmab", "alphamab", "numab",  # company/product-line names, not drugs, that happen to end in a real suffix
+}
+
+
 def extract_candidate_drugs_from_abstract(abstract: str) -> List[str]:
     """
     Conservative extraction: only tokens matching real INN drug-naming
@@ -151,9 +157,25 @@ def extract_candidate_drugs_from_abstract(abstract: str) -> List[str]:
     hallucinate plausible-sounding fake ones, which is the more important
     property for a discovery pipeline whose output feeds a real regimen
     ranking.
+
+    REAL BUG FOUND AND FIXED (see chat): a live run extracted "gene",
+    "proto-oncogene", and several company names ("celgene", "genmab") as
+    candidates, because the suffix check was `word.endswith(suffix)` --
+    and the bare word "gene" trivially satisfies endswith("gene") since it
+    IS that suffix, with nothing in front of it. Every one of these was
+    correctly rejected downstream by the mandatory DGIdb confirmation
+    step (none had dgidb_confirmed=True), so nothing false ever reached
+    scoring -- but they added pure noise to the transparency table. Now
+    requires at least 2 real characters before the suffix, plus a small
+    explicit stoplist for the exact terms this real run surfaced.
     """
     words = re.findall(r"\b[a-zA-Z][a-zA-Z0-9\-]{3,}\b", abstract.lower())
-    candidates = [w for w in words if w.endswith(INN_SUFFIXES)]
+    candidates = [
+        w for w in words
+        if w.endswith(INN_SUFFIXES)
+        and w not in EXTRACTION_STOPLIST
+        and any(len(w) >= len(suffix) + 2 for suffix in INN_SUFFIXES if w.endswith(suffix))
+    ]
     return sorted(set(candidates))
 
 
