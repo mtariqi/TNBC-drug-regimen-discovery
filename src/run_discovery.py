@@ -15,7 +15,7 @@ curated_gene_drugs = dict(GENE_DRUGS)
 curated_gene_drugs["TP53"] = resolve_tp53_drugs("Nonsense_Mutation")  # confirm this alteration type against the real MAF file
 
 real_gene_drugs = build_real_gene_drugs(dgidb_path, genes, all_kinase_panel=kinase_panel)
-discovery = run_discovery_loop(genes, curated_gene_drugs, real_gene_drugs)
+discovery = run_discovery_loop(genes, curated_gene_drugs, real_gene_drugs, min_candidates=4)
 
 if not discovery.empty:
     print(discovery[["gene", "candidate_drug", "pmid", "dgidb_confirmed", "mention_context"]])

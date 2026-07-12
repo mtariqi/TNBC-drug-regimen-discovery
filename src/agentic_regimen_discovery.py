@@ -281,15 +281,24 @@ def run_discovery_loop(
     cancer_context: str = "triple negative breast cancer",
     max_papers_per_gene: int = 10,
     api_key: Optional[str] = None,
+    min_candidates: int = 2,
 ) -> pd.DataFrame:
     """
     Full loop: identify gaps -> search literature -> extract candidates ->
     confirm independently -> return a fully provenance-tagged table.
     Every row traces to a real PMID and passed independent confirmation --
     nothing here is asserted without both.
+
+    REAL BUG FOUND AND FIXED (see chat): this function used to call
+    identify_coverage_gaps() with no min_candidates argument at all,
+    silently using its default of 2 regardless of what a caller computed
+    or passed elsewhere -- a manual identify_coverage_gaps(..., min_candidates=4)
+    call showed 5 gap genes, but this function then recomputed gaps on its
+    own with the hardcoded default and found 0. min_candidates is now a
+    real parameter here, passed straight through.
     """
-    gaps = identify_coverage_gaps(genes, curated_gene_drugs, real_gene_drugs)
-    print(f"Coverage gaps identified ({len(gaps)}/{len(genes)} genes): {gaps}")
+    gaps = identify_coverage_gaps(genes, curated_gene_drugs, real_gene_drugs, min_candidates=min_candidates)
+    print(f"Coverage gaps identified ({len(gaps)}/{len(genes)} genes, min_candidates={min_candidates}): {gaps}")
 
     rows = []
     for gene in gaps:
