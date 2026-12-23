@@ -1,3 +1,11 @@
+# ==============================================================================
+# Project     : TNBC-drug-regimen-discovery
+# File        : src/agentic_regimen_discovery.py
+# Author      : Md Tariqul Islam | Northeastern University
+# Affiliation : SCIRED | Ada Forsyth Institute | University of Western Florida |
+#               University of Arkansas for Medical Sciences
+# ==============================================================================
+
 """
 Agentic Regimen Discovery: Literature-Mining with Mandatory Independent Confirmation
 =======================================================================================

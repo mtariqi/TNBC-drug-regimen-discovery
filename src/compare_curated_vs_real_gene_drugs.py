@@ -1,3 +1,11 @@
+# ==============================================================================
+# Project     : TNBC-drug-regimen-discovery
+# File        : src/compare_curated_vs_real_gene_drugs.py
+# Author      : Md Tariqul Islam | Northeastern University
+# Affiliation : SCIRED | Ada Forsyth Institute | University of Western Florida |
+#               University of Arkansas for Medical Sciences
+# ==============================================================================
+
 """
 Compare MDCOE Results: Curated vs. Real DGIdb-Sourced Drug Candidates
 ========================================================================
